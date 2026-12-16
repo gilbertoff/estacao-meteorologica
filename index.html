@@ -160,11 +160,28 @@ footer {
             <div class="unit">hPa</div>
         </div>
 
-        <div class="card">
-            <div class="label">☀️ Índice UV</div>
-            <div class="value" id="uv">--</div>
-            <div class="extra" id="uvLevel">Aguardando leitura</div>
-        </div>
+        
+<div class="card">
+    <div class="label">☀️ Índice UV</div>
+
+    <div class="value" id="uv">--</div>
+
+    <div class="extra" id="uvLevel">Aguardando leitura</div>
+
+    <div style="display:flex; gap:3px; margin-top:15px;">
+        <div style="flex:1; height:10px; background:#55b96b; border-radius:4px;"></div>
+        <div style="flex:1; height:10px; background:#b5d84b; border-radius:4px;"></div>
+        <div style="flex:1; height:10px; background:#f4d35e; border-radius:4px;"></div>
+        <div style="flex:1; height:10px; background:#f39c42; border-radius:4px;"></div>
+        <div style="flex:1; height:10px; background:#e95757; border-radius:4px;"></div>
+        <div style="flex:1; height:10px; background:#b35acb; border-radius:4px;"></div>
+    </div>
+
+    <div id="uvAlert" style="font-size:13px; margin-top:12px; color:#9fb2c9;">
+        Aguardando leitura do sensor
+    </div>
+</div>
+
 
         <div class="card">
             <div class="label">🍃 Velocidade do vento</div>
@@ -239,10 +256,65 @@ function numero(valor, casas = 1) {
     return Number.isFinite(n) ? n.toFixed(casas) : "--";
 }
 
+
 function uvDescricao(valor) {
     if (valor === null || valor === undefined || valor === "") {
-        return { texto: "Sem leitura", classe: "" };
+        return {
+            texto: "Sem leitura",
+            classe: "",
+            alerta: "Aguardando leitura do sensor."
+        };
     }
+
+    const uv = Number(valor);
+
+    if (!Number.isFinite(uv) || uv < 0) {
+        return {
+            texto: "Sem leitura",
+            classe: "",
+            alerta: "Verifique os dados do sensor."
+        };
+    }
+
+    if (uv <= 2) {
+        return {
+            texto: "Baixo",
+            classe: "uv-low",
+            alerta: "Risco baixo. Mantenha os cuidados habituais."
+        };
+    }
+
+    if (uv <= 5) {
+        return {
+            texto: "Moderado",
+            classe: "uv-moderate",
+            alerta: "Proteção recomendada: use protetor solar."
+        };
+    }
+
+    if (uv <= 7) {
+        return {
+            texto: "Alto",
+            classe: "uv-high",
+            alerta: "Atenção! Use protetor, chapéu e procure sombra."
+        };
+    }
+
+    if (uv <= 10) {
+        return {
+            texto: "Muito alto",
+            classe: "uv-very-high",
+            alerta: "Alerta! Evite exposição prolongada ao sol."
+        };
+    }
+
+    return {
+        texto: "Extremo",
+        classe: "uv-extreme",
+        alerta: "Perigo! Evite exposição direta ao sol."
+    };
+}
+
 
     const uv = Number(valor);
 
@@ -376,6 +448,8 @@ async function atualizarDados() {
 
         uvLevel.textContent = uvInfo.texto;
         uvLevel.className = "extra " + uvInfo.classe;
+        const uvAlert = document.getElementById("uvAlert");
+        uvAlert.textContent = uvInfo.alerta;
 
         const vento = Number(ultimo.field6);
 
