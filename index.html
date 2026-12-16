@@ -1,4 +1,8 @@
+# HTML atualizado — Estação Meteorológica
 
+Substitua o conteúdo atual do seu `index.html` por este código completo:
+
+```html
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -124,7 +128,7 @@ footer {
 <body>
 
 <header>
-    <h1> 🌤️ Estação Meteorológica Experimental-Prof.: Gilberto F. Filho V_01</h1>
+    <h1>🌤️ Estação Meteorológica Experimental-Prof.: Gilberto F. Filho V_01</h1>
     <p>Monitoramento ambiental em tempo real</p>
 </header>
 
@@ -160,34 +164,46 @@ footer {
             <div class="unit">hPa</div>
         </div>
 
-        
-<div class="card">
-    <div class="label">☀️ Índice UV</div>
+        <div class="card">
+            <div class="label">☀️ Índice UV</div>
+            <div class="value" id="uv">--</div>
+            <div class="extra" id="uvLevel">Aguardando leitura</div>
 
-    <div class="value" id="uv">--</div>
+            <div style="display:flex; gap:3px; margin-top:15px;">
+                <div style="flex:1; height:10px; background:#55b96b; border-radius:4px;"></div>
+                <div style="flex:1; height:10px; background:#b5d84b; border-radius:4px;"></div>
+                <div style="flex:1; height:10px; background:#f4d35e; border-radius:4px;"></div>
+                <div style="flex:1; height:10px; background:#f39c42; border-radius:4px;"></div>
+                <div style="flex:1; height:10px; background:#e95757; border-radius:4px;"></div>
+                <div style="flex:1; height:10px; background:#b35acb; border-radius:4px;"></div>
+            </div>
 
-    <div class="extra" id="uvLevel">Aguardando leitura</div>
-
-    <div style="display:flex; gap:3px; margin-top:15px;">
-        <div style="flex:1; height:10px; background:#55b96b; border-radius:4px;"></div>
-        <div style="flex:1; height:10px; background:#b5d84b; border-radius:4px;"></div>
-        <div style="flex:1; height:10px; background:#f4d35e; border-radius:4px;"></div>
-        <div style="flex:1; height:10px; background:#f39c42; border-radius:4px;"></div>
-        <div style="flex:1; height:10px; background:#e95757; border-radius:4px;"></div>
-        <div style="flex:1; height:10px; background:#b35acb; border-radius:4px;"></div>
-    </div>
-
-    <div id="uvAlert" style="font-size:13px; margin-top:12px; color:#9fb2c9;">
-        Aguardando leitura do sensor
-    </div>
-</div>
-
+            <div id="uvAlert" style="font-size:13px; margin-top:12px; color:#9fb2c9;">
+                Aguardando leitura do sensor
+            </div>
+        </div>
 
         <div class="card">
             <div class="label">🍃 Velocidade do vento</div>
             <div class="value" id="wind">--</div>
             <div class="unit">km/h</div>
             <div class="extra" id="windMS">-- m/s</div>
+        </div>
+
+        <!-- NOVO: FIELD 7 -->
+
+        <div class="card">
+            <div class="label">🔬 UV ADC</div>
+            <div class="value" id="uvADC">--</div>
+            <div class="unit">Leitura digital do sensor</div>
+        </div>
+
+        <!-- NOVO: FIELD 8 -->
+
+        <div class="card">
+            <div class="label">⚡ Tensão do sensor UV</div>
+            <div class="value" id="uvVoltage">--</div>
+            <div class="unit">Volts (V)</div>
         </div>
 
     </section>
@@ -229,6 +245,24 @@ footer {
             </div>
         </div>
 
+        <!-- NOVO: GRÁFICO FIELD 7 -->
+
+        <div class="chart-card">
+            <h3>🔬 Histórico da leitura UV ADC</h3>
+            <div class="chart-area">
+                <canvas id="chartUVADC"></canvas>
+            </div>
+        </div>
+
+        <!-- NOVO: GRÁFICO FIELD 8 -->
+
+        <div class="chart-card">
+            <h3>⚡ Histórico da tensão UV</h3>
+            <div class="chart-area">
+                <canvas id="chartUVVoltage"></canvas>
+            </div>
+        </div>
+
     </section>
 
 </div>
@@ -255,7 +289,6 @@ function numero(valor, casas = 1) {
 
     return Number.isFinite(n) ? n.toFixed(casas) : "--";
 }
-
 
 function uvDescricao(valor) {
     if (valor === null || valor === undefined || valor === "") {
@@ -314,8 +347,6 @@ function uvDescricao(valor) {
         alerta: "Perigo! Evite exposição direta ao sol."
     };
 }
-
-
 
 const chartOptions = {
     responsive: true,
@@ -379,6 +410,18 @@ const graficoVento = criarGrafico("chartWind", [
     { label: "Vento (km/h)", cor: "#f4d35e" }
 ]);
 
+// NOVO: GRÁFICO FIELD 7
+
+const graficoUVADC = criarGrafico("chartUVADC", [
+    { label: "UV ADC", cor: "#36c5f0" }
+]);
+
+// NOVO: GRÁFICO FIELD 8
+
+const graficoUVVoltage = criarGrafico("chartUVVoltage", [
+    { label: "Tensão UV (V)", cor: "#ff9f43" }
+]);
+
 function atualizarGrafico(grafico, labels, dados) {
     grafico.data.labels = labels;
 
@@ -430,13 +473,18 @@ async function atualizarDados() {
         document.getElementById("uv").textContent =
             numero(ultimo.field5);
 
+        // DESCRIÇÃO DO ÍNDICE UV
+
         const uvInfo = uvDescricao(ultimo.field5);
         const uvLevel = document.getElementById("uvLevel");
 
         uvLevel.textContent = uvInfo.texto;
         uvLevel.className = "extra " + uvInfo.classe;
-        const uvAlert = document.getElementById("uvAlert");
-        uvAlert.textContent = uvInfo.alerta;
+
+        document.getElementById("uvAlert").textContent =
+            uvInfo.alerta;
+
+        // VELOCIDADE DO VENTO - FIELD 6
 
         const vento = Number(ultimo.field6);
 
@@ -447,6 +495,16 @@ async function atualizarDados() {
             Number.isFinite(vento)
                 ? (vento / 3.6).toFixed(2) + " m/s"
                 : "-- m/s";
+
+        // NOVO: UV ADC - FIELD 7
+
+        document.getElementById("uvADC").textContent =
+            numero(ultimo.field7, 0);
+
+        // NOVO: TENSAO UV - FIELD 8
+
+        document.getElementById("uvVoltage").textContent =
+            numero(ultimo.field8, 3);
 
         const labels = feeds.map(f => horario(f.created_at));
 
@@ -478,6 +536,18 @@ async function atualizarDados() {
             valores("field6")
         ]);
 
+        // NOVO: HISTÓRICO ADC
+
+        atualizarGrafico(graficoUVADC, labels, [
+            valores("field7")
+        ]);
+
+        // NOVO: HISTÓRICO DA TENSÃO UV
+
+        atualizarGrafico(graficoUVVoltage, labels, [
+            valores("field8")
+        ]);
+
         status.textContent =
             "● Dados atualizados: " +
             new Date(ultimo.created_at).toLocaleString("pt-BR");
@@ -501,3 +571,5 @@ setInterval(atualizarDados, 20000);
 
 </body>
 </html>
+```
+
