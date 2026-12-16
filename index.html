@@ -316,19 +316,6 @@ function uvDescricao(valor) {
 }
 
 
-    const uv = Number(valor);
-
-    if (!Number.isFinite(uv) || uv < 0) {
-        return { texto: "Sem leitura", classe: "" };
-    }
-
-    if (uv <= 2) return { texto: "Baixo", classe: "uv-low" };
-    if (uv <= 5) return { texto: "Moderado", classe: "uv-moderate" };
-    if (uv <= 7) return { texto: "Alto", classe: "uv-high" };
-    if (uv <= 10) return { texto: "Muito alto", classe: "uv-very-high" };
-
-    return { texto: "Extremo", classe: "uv-extreme" };
-}
 
 const chartOptions = {
     responsive: true,
