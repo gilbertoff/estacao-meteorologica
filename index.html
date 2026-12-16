@@ -1,1 +1,370 @@
 
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estação Meteorológica IoT</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: #f1f5f9;
+}
+
+header {
+  background: #17263c;
+  padding: 25px 20px;
+  text-align: center;
+  border-bottom: 2px solid #2878c8;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 27px;
+}
+
+header p {
+  color: #a8bdd5;
+  margin-bottom: 0;
+}
+
+.container {
+  max-width: 1200px;
+  margin: auto;
+  padding: 25px 18px;
+}
+
+.status {
+  color: #9fb5cc;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  background: #1b2b42;
+  padding: 22px;
+  border-radius: 12px;
+  border: 1px solid #30435d;
+}
+
+.card h3 {
+  color: #a9bfd8;
+  font-size: 15px;
+  margin: 0 0 16px;
+}
+
+.value {
+  font-size: 30px;
+  font-weight: bold;
+  color: #60b5ff;
+}
+
+.unit {
+  font-size: 15px;
+  color: #b7c7d9;
+}
+
+.subvalue {
+  color: #a9bfd8;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.section-title {
+  margin: 32px 0 15px;
+  font-size: 21px;
+}
+
+.chart-card {
+  background: #1b2b42;
+  padding: 20px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  border: 1px solid #30435d;
+  height: 320px;
+}
+
+footer {
+  text-align: center;
+  color: #91a6be;
+  padding: 25px;
+  font-size: 13px;
+}
+
+.error { color: #ff9999; }
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🌤️ Estação Meteorológica IoT</h1>
+  <p>Monitoramento meteorológico em tempo real</p>
+</header>
+
+<div class="container">
+
+  <div class="status" id="status">
+    Conectando ao ThingSpeak...
+  </div>
+
+  <div class="cards">
+
+    <div class="card">
+      <h3>🌡️ Temperatura DHT11</h3>
+      <div class="value" id="temp">--</div>
+      <div class="unit">°C</div>
+    </div>
+
+    <div class="card">
+      <h3>💧 Umidade relativa</h3>
+      <div class="value" id="humidity">--</div>
+      <div class="unit">%</div>
+    </div>
+
+    <div class="card">
+      <h3>🌡️ Temperatura BMP280</h3>
+      <div class="value" id="bmp">--</div>
+      <div class="unit">°C</div>
+    </div>
+
+    <div class="card">
+      <h3>🌬️ Pressão atmosférica</h3>
+      <div class="value" id="pressure">--</div>
+      <div class="unit">hPa</div>
+    </div>
+
+    <div class="card">
+      <h3>☀️ Índice UV</h3>
+      <div class="value" id="uv">--</div>
+      <div class="subvalue" id="uvlevel">Aguardando leitura</div>
+    </div>
+
+    <div class="card">
+      <h3>🍃 Velocidade do vento</h3>
+      <div class="value" id="wind">--</div>
+      <div class="unit">km/h</div>
+      <div class="subvalue" id="windms">-- m/s</div>
+    </div>
+
+  </div>
+
+  <h2 class="section-title">📊 Histórico meteorológico</h2>
+
+  <div class="chart-card">
+    <canvas id="tempChart"></canvas>
+  </div>
+
+  <div class="chart-card">
+    <canvas id="humidityChart"></canvas>
+  </div>
+
+  <div class="chart-card">
+    <canvas id="windChart"></canvas>
+  </div>
+
+  <footer>
+    Estação Meteorológica IoT | ESP32 + ThingSpeak
+    <br><br>
+    Última atualização: <span id="updated">--</span>
+  </footer>
+
+</div>
+
+<script>
+
+const CHANNEL_ID = "3621478";
+
+const API_URL =
+  `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=30`;
+
+let charts = {};
+
+function numero(valor, casas = 1) {
+  if (valor === null || valor === undefined ||
+      valor === "" || !Number.isFinite(Number(valor))) {
+    return "--";
+  }
+  return Number(valor).toFixed(casas);
+}
+
+function nivelUV(valor) {
+  if (valor === null || valor === undefined ||
+      valor === "" || !Number.isFinite(Number(valor))) {
+    return "Aguardando calibração";
+  }
+
+  const uv = Number(valor);
+
+  if (uv <= 2) return "Baixo";
+  if (uv <= 5) return "Moderado";
+  if (uv <= 7) return "Alto";
+  if (uv <= 10) return "Muito alto";
+  return "Extremo";
+}
+
+function criarGrafico(id, label, labels, dados, unidade) {
+
+  if (charts[id]) {
+    charts[id].data.labels = labels;
+    charts[id].data.datasets[0].data = dados;
+    charts[id].update();
+    return;
+  }
+
+  charts[id] = new Chart(document.getElementById(id), {
+    type: "line",
+    data: {
+      labels: labels,
+      datasets: [{
+        label: label,
+        data: dados,
+        borderColor: "#60b5ff",
+        backgroundColor: "rgba(96,181,255,0.12)",
+        fill: true,
+        tension: 0.35,
+        spanGaps: true
+      }]
+    },
+    options: {
+      maintainAspectRatio: false,
+      responsive: true,
+      plugins: {
+        legend: {
+          labels: { color: "#f1f5f9" }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: "#a9bfd8", maxTicksLimit: 8 },
+          grid: { color: "#30435d" }
+        },
+        y: {
+          title: {
+            display: true,
+            text: unidade,
+            color: "#a9bfd8"
+          },
+          ticks: { color: "#a9bfd8" },
+          grid: { color: "#30435d" }
+        }
+      }
+    }
+  });
+}
+
+async function atualizarDados() {
+
+  try {
+
+    const resposta = await fetch(API_URL);
+    if (!resposta.ok) throw new Error("Erro ao acessar o ThingSpeak");
+
+    const dados = await resposta.json();
+
+    if (!dados.feeds || dados.feeds.length === 0) {
+      throw new Error("Nenhum dado encontrado");
+    }
+
+    const feeds = dados.feeds;
+    const ultimo = feeds[feeds.length - 1];
+
+    document.getElementById("temp").textContent =
+      numero(ultimo.field1);
+
+    document.getElementById("humidity").textContent =
+      numero(ultimo.field2);
+
+    document.getElementById("bmp").textContent =
+      numero(ultimo.field3);
+
+    document.getElementById("pressure").textContent =
+      numero(ultimo.field4);
+
+    document.getElementById("uv").textContent =
+      numero(ultimo.field5);
+
+    document.getElementById("uvlevel").textContent =
+      nivelUV(ultimo.field5);
+
+    document.getElementById("wind").textContent =
+      numero(ultimo.field6);
+
+    const vento = Number(ultimo.field6);
+
+    document.getElementById("windms").textContent =
+      Number.isFinite(vento)
+        ? (vento / 3.6).toFixed(2) + " m/s"
+        : "-- m/s";
+
+    const labels = feeds.map(f => {
+      return new Date(f.created_at).toLocaleTimeString("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    });
+
+    criarGrafico(
+      "tempChart",
+      "Temperatura DHT11 (°C)",
+      labels,
+      feeds.map(f => f.field1 === null ? null : Number(f.field1)),
+      "°C"
+    );
+
+    criarGrafico(
+      "humidityChart",
+      "Umidade (%)",
+      labels,
+      feeds.map(f => f.field2 === null ? null : Number(f.field2)),
+      "%"
+    );
+
+    criarGrafico(
+      "windChart",
+      "Velocidade do vento (km/h)",
+      labels,
+      feeds.map(f => f.field6 === null ? null : Number(f.field6)),
+      "km/h"
+    );
+
+    document.getElementById("updated").textContent =
+      new Date(ultimo.created_at).toLocaleString("pt-BR");
+
+    document.getElementById("status").textContent =
+      "● Conectado | Dados recebidos do ThingSpeak";
+
+    document.getElementById("status").style.color = "#65d99b";
+
+  } catch (erro) {
+
+    document.getElementById("status").textContent =
+      "Falha na conexão: " + erro.message;
+
+    document.getElementById("status").className = "status error";
+
+  }
+
+}
+
+atualizarDados();
+setInterval(atualizarDados, 20000);
+
+</script>
+
+</body>
+</html>
+
